@@ -1,4 +1,6 @@
 // HFSM module tests: chart checks, shared transitions, order, chains, resume, minimum stay, once per clock, same input same state.
+#include "hfsm/editor/ChartEdit.h"
+#include "hfsm/sim/ChartText.h"
 #include "hfsm/sim/Hfsm.h"
 
 #include <cstdio>
@@ -184,9 +186,73 @@ void testSameInputSameState() {
     }
 }
 
+// The text of a chart: what it reads is what it writes, and mistakes name their line
+void testText() {
+    const char* text = "@format hfsm 1\nstate alive\nstate combat in alive\nstate phase1 in combat\nstate phase2 in combat\nstate stunned in alive\nstate dead\n"
+                       "to alive dead when hp_zero\nto alive stunned when stamina_zero\nto stunned combat after 2 resume\nto combat phase2 when half_hp\n";
+    NamedChart c;
+    std::vector<std::string> errors;
+    CHECK(parse(c, text, "a", errors) && errors.empty());
+    CHECK(c.states.size() == 6 && c.transitions.size() == 4 && c.states[c.find("alive")].initial == c.find("combat"));
+    CHECK(c.transitions[2].after == 2 && c.transitions[2].resume && c.transitions[2].condition.empty());
+    NamedChart again;
+    CHECK(parse(again, write(c), "b", errors) && again == c);
+
+    CompiledChart compiled;
+    std::string error;
+    CHECK(compile(c, compiled, error) && compiled.conditions.size() == 3 && compiled.chart().transitions[2].condition == kAlways);
+    CHECK(compile(c, compiled, error, {"half_hp", "hp_zero", "stamina_zero"}) && compiled.transitions[0].condition == 1);
+    CHECK(!compile(c, compiled, error, {"hp_zero"}) && error.find("stamina_zero") != std::string::npos);
+
+    const auto fails = [&](const char* bad, const char* where) {
+        errors.clear();
+        const bool ok = parse(again, bad, "f", errors);
+        return !ok && errors[0].find(where) != std::string::npos;
+    };
+    CHECK(fails("@format hfsm 1\nstate a\nto a b\n", "3"));
+    CHECK(fails("@format hfsm 1\nstate a\nstate a\n", "3"));
+    CHECK(fails("@format hfsm 1\nstate a\nstate b\nto a b sometimes\n", "4"));
+    CHECK(fails("@format hfsm 1\nstate a\nstate b in a\nstate c in b\nstate d in c\n", "deep"));
+    CHECK(fails("@format hfsm 1\n", "state"));
+}
+
+// What the graph window does to a chart always leaves one that can run
+void testEdit() {
+    const auto usable = [](const NamedChart& c) {
+        CompiledChart compiled;
+        std::string error;
+        return compile(c, compiled, error);
+    };
+    NamedChart c;
+    CHECK(edit::addState(c, kNone, "alive") == 0);
+    CHECK(edit::addState(c, kNone, "dead") == 1);
+    CHECK(edit::addState(c, c.find("alive"), "fight") == 1 && c.find("dead") == 2 && usable(c)); // children come after their parent
+    CHECK(edit::addState(c, c.find("fight"), "one") != kNone && edit::addState(c, c.find("fight"), "one") != kNone && c.find("one2") != kNone);
+    CHECK(edit::addState(c, c.find("one")) == kNone); // 3 levels
+    c.transitions.push_back({c.find("alive"), c.find("dead"), "hp_zero", 0, false});
+    c.transitions.push_back({c.find("one"), c.find("one2"), "", 3, false});
+    c.transitions.push_back({c.find("one"), c.find("dead"), "x", 0, false});
+    CHECK(usable(c) && edit::orderOf(c, 2) == 2);
+    CHECK(edit::moveTransition(c, 2, true) == 1 && c.transitions[1].condition == "x" && edit::moveTransition(c, 0, true) == 0);
+
+    CHECK(edit::cantRename(c, 0, "dead") && edit::cantRename(c, 0, "a b") && !edit::cantRename(c, 0, "alive"));
+    CHECK(edit::setParent(c, c.find("alive"), c.find("dead")) == kNone); // too deep
+    CHECK(edit::setParent(c, c.find("alive"), c.find("one")) == kNone); // into itself
+    CHECK(edit::setParent(c, c.find("one"), kNone) != kNone && c.states[c.find("fight")].initial == c.find("one2") && usable(c));
+    edit::setStart(c, c.find("dead"));
+    CHECK(c.find("dead") == 0 && usable(c));
+
+    edit::removeState(c, c.find("alive"));
+    CHECK(c.states.size() == 2 && c.find("fight") == kNone && c.transitions.size() == 1 && c.transitions[0].condition == "x" && usable(c));
+    while (edit::addState(c, kNone) != kNone) {}
+    CHECK(c.states.size() == kMaxStates && usable(c));
+}
+
 } // namespace
 
 int main() {
+    testText();
+    testEdit();
     testChart();
     testStartAndPath();
     testSharedConditionAndResume();

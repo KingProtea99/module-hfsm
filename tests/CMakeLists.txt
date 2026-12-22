@@ -8,7 +8,7 @@ file(TO_CMAKE_PATH "${MEALKIT_ROOT}" MEALKIT_ROOT)
 include(${MEALKIT_ROOT}/cmake/MealKit.cmake)
 
 get_filename_component(module_dir "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
-file(GLOB_RECURSE module_headers CONFIGURE_DEPENDS "${module_dir}/sim/*.h" "${module_dir}/view/*.h")
+file(GLOB_RECURSE module_headers CONFIGURE_DEPENDS "${module_dir}/sim/*.h" "${module_dir}/view/*.h" "${module_dir}/editor/ChartEdit.h")
 foreach(h IN LISTS module_headers)
     file(RELATIVE_PATH rel "${module_dir}" "${h}")
     file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/inc/hfsm/${rel}" CONTENT "#include \"${h}\"\n" @ONLY)

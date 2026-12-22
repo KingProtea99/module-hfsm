@@ -2,11 +2,43 @@
 
 Nested states, up to 3 levels, for modes that last over many decisions: boss phases, stun, berserk. A condition that several states share ("stamina at 0: stunned") is written once, on their parent. What a character does inside a state stays the game's own code or rules. The machine is a few plain integers in state, and a step does its work in one fixed order, so hashes, snapshots, replays and every peer agree.
 
-- Version 0.1.0, engine 0.9, no required modules
+- Version 0.2.0, engine 0.9, no required modules
 - State: `hfsm::Machine` (one per character)
-- Simulation: `sim/Hfsm.h`
+- Simulation: `sim/Hfsm.h` (the machine), `sim/ChartText.h` (`.hfsm` files)
+- Charts: `assets/hfsm/*.hfsm`, drawn and edited in the **Graph** window
 
 Which one to use: `ai` has a flat `Brain` that picks among a few states by score, every few ticks. Take `hfsm` when modes nest, when a condition holds for a whole group of states, or when the game runs in turns. The two can be used together (an `hfsm` state decides which options a `Chooser` is offered).
+
+## In the editor
+
+[Modules] > hfsm, once the project's game code is built.
+
+**Graph** draws a chart: a state is a box, the states inside it are boxes in the box, a transition is an arrow with its condition.
+
+![The Graph window](images/graph.png)
+
+- **Edit.** Double click makes a state, inside the one it is on. Drag the dot at a state's right edge onto another state for a transition. The panel on the right has the name, parent, condition, wait and order of what is picked; undo, redo and save are above. Dragging a box only moves the picture; it isn't saved in the chart.
+- **Try it.** Turn conditions on and step the clock: the active states light up, and the arrows that fired flash. This runs the same `step` the game runs.
+- **Watch the game.** While the game plays, a chart whose game says which machines run on it (below) shows the live state of the one you pick.
+
+It lists the files in `assets/hfsm/` without any code. A game that keeps its charts in its own format adds a source in a `.cpp` in `source/editor/`:
+
+```cpp
+#include "hfsm/editor/Charts.h"
+
+static const bool kRegistered = hfsm::editor::addChartSource({
+    .title = "Boss AI",
+    .clock = "rounds",
+    .list = [](const auto& window) { return chartNames(window.projectFolder); },
+    .load = [](const auto& window, const std::string& name, hfsm::NamedChart& out, std::string& error) { /* read it */ return true; },
+    .save = [](const auto& window, const std::string& name, const hfsm::NamedChart& chart, std::string& error) { /* write it */ return true; }, // left out: look only
+    .live = [](const auto& window, const std::string& name, std::vector<hfsm::editor::LiveMachine>& out) { /* {label, machine, now} */ },       // left out: no live view
+});
+```
+
+**Demo** is a boss with a stun, two phases and a berserk mode to hit and tire out: what a shared transition, "resumes" and "after" do.
+
+![The hfsm demo](images/demo.png)
 
 ## Adding
 
@@ -14,7 +46,39 @@ Which one to use: `ai` has a flat `Brain` that picks among a few states by score
 tools\module.ps1 add -Project <your project> hfsm
 ```
 
-The chart is constant data: a table in code, or vectors filled from a content file. Machines are state.
+The chart is constant data: a `.hfsm` file, a table in code, or vectors filled from the game's own content. Machines are state.
+
+### From a file
+
+The Graph window writes this; it's plain text, so it can be written by hand and reviewed in a diff:
+
+```
+@format hfsm 1
+state alive
+state combat in alive
+state phase1 in combat
+state phase2 in combat
+state stunned in alive
+to alive stunned when stamina_zero
+to stunned combat after 2 resume
+to combat phase2 when half_hp
+```
+
+The first state is where the machine starts, and the first one inside a state is where that state starts. `when` names a condition, `after` is the least time in `from`, `resume` goes back to the state inside the target that was left.
+
+```cpp
+#include "hfsm/sim/ChartText.h"
+
+// Match start: text of assets/hfsm/boss.hfsm. The names are the game's conditions in the order of its enum; a name not in it is an error
+hfsm::NamedChart named;
+hfsm::CompiledChart boss;
+if (!hfsm::parse(named, text, "assets/hfsm/boss.hfsm", errors) || !hfsm::compile(named, boss, error, {"hp_zero", "stamina_zero", "half_hp"})) { /* report */ }
+hfsm::step(c.mind, boss.chart(), round, [&](u32 condition) { return holds(world, c, condition); });
+```
+
+The chart decides the simulation, so every peer needs the same file: put its text in the content hash the game compares when players join.
+
+### In code
 
 ```cpp
 // alive { combat { phase1, phase2 }, stunned }, dead
@@ -60,5 +124,12 @@ Check a chart that comes from data with `hfsm::problem(chart)` when it's loaded;
 | `isIn`, `activePath`, `clocksIn` | Whether a state is active, the active states from the top, how long one has lasted |
 | `forExited`, `forEntered` | The states one change left (inner first) and entered (outer first) |
 | `depthOf`, `contains` | Chart queries |
+| `parse`, `write` (`ChartText.h`) | `.hfsm` text ↔ `NamedChart` (names, for people) |
+| `compile(named, out, error, conditions)` | `NamedChart` → the plain `Chart` that `step` runs on |
 
-Limits: `kMaxDepth` 3 levels, `kMaxStates` 16 states. No parallel regions and no visual editor.
+Limits: `kMaxDepth` 3 levels, `kMaxStates` 16 states. No parallel regions.
+
+## Version history
+
+- 0.2.0: Graph window, `.hfsm` files (`ChartText.h`), chart sources for a game's own format, demo
+- 0.1.0: first version
