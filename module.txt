@@ -1,0 +1,10 @@
+# MealKit source module (docs/MODULES.md in the engine). Read by the engine build and tools\module.ps1.
+@format module 1
+name hfsm
+version 0.1.0
+engine 0.9
+title Hierarchical State Machine
+summary Nested states (up to 3 levels) with shared transitions on parent states, stepped once per tick or turn, the same on every peer
+tags gameplay ai
+icon ai
+requires
