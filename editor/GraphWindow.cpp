@@ -64,10 +64,10 @@ public:
             return;
         }
         if (!m_error.empty()) ImGui::TextColored(mkkit::danger(), "%s", m_error.c_str());
-        if (m_chart.states.empty()) return;
+        const ChartSource& source = chartSources()[static_cast<size_t>(m_picked.source)];
+        if (m_chart.states.empty() && (!source.notes || !m_error.empty())) return;
 
         std::vector<LiveMachine> live;
-        const ChartSource& source = chartSources()[static_cast<size_t>(m_picked.source)];
         if (w.game && source.live) source.live(w, m_picked.name, live);
         const f32 side = ImGui::GetFontSize() * 19.0f, gap = ImGui::GetStyle().ItemSpacing.x;
         const ImVec2 room = ImGui::GetContentRegionAvail();
@@ -80,7 +80,8 @@ public:
         ImGui::SameLine();
         if (ImGui::BeginChild("##side", ImVec2(0.0f, 0.0f))) {
             if (!live.empty()) drawLive(live, source);
-            drawSelected(source);
+            drawSelected(source, live.empty());
+            if (source.notes) drawNotes(w, source, live.empty() ? nullptr : &live[m_who]);
             if (live.empty()) drawTry(source);
         }
         ImGui::EndChild();
@@ -269,11 +270,43 @@ private:
         std::vector<u8> path;
         for (u8 s = m_liveLeaf; s != kNone; s = m_chart.states[s].parent) path.insert(path.begin(), s);
         for (const u8 s : path) ImGui::Text("%*s%s, %u %s", static_cast<int>(level * 2), "", m_chart.states[s].name.c_str(), l.now - std::min(l.now, l.machine.entered[level]), source.clock), ++level;
-        if (path.empty()) ImGui::TextDisabled(dirty() ? "Save to follow it: the game runs the saved chart" : "Not started");
+        if (path.empty() && !m_chart.states.empty()) ImGui::TextDisabled(dirty() ? "Save to follow it: the game runs the saved chart" : "Not started");
+        noteLines(l.notes);
+    }
+
+    static void noteLines(const std::vector<ChartNote>& notes) {
+        ImGui::PushTextWrapPos(0.0f);
+        for (const ChartNote& n : notes) {
+            if (n.heading) ImGui::Spacing();
+            const ImVec4 color = n.lit ? mkkit::accent() : ImGui::GetStyleColorVec4(n.heading ? ImGuiCol_TextDisabled : ImGuiCol_Text);
+            ImGui::PushStyleColor(ImGuiCol_Text, color);
+            ImGui::TextUnformatted(n.text.c_str());
+            ImGui::PopStyleColor();
+        }
+        ImGui::PopTextWrapPos();
+    }
+    // The game's lines for the picked state; with nothing picked, the whole chart's and those of the states that are active
+    void drawNotes(const Window& w, const ChartSource& source, const LiveMachine* live) {
+        if (m_graph.transition() >= 0) return;
+        const auto part = [&](const std::string& title, u32 state) {
+            const std::vector<ChartNote> notes = source.notes(w, m_picked.name, state, live);
+            if (notes.empty()) return;
+            ImGui::SeparatorText(title.c_str());
+            noteLines(notes);
+        };
+        if (const u8 s = m_graph.state(); s != kNone && s < m_chart.states.size()) {
+            if (m_chart.states[s].id) part("In " + m_chart.states[s].name, m_chart.states[s].id); // 0: made just now, not in the game's file yet
+            return;
+        }
+        part(m_chart.states.empty() ? "Always" : "In every state", 0);
+        std::vector<u8> path;
+        if (live)
+            for (u8 s = m_liveLeaf; s != kNone; s = m_chart.states[s].parent) path.insert(path.begin(), s);
+        for (const u8 s : path) part("In " + m_chart.states[s].name, m_chart.states[s].id);
     }
 
     // ---- The selected state or transition
-    void drawSelected(const ChartSource& source) {
+    void drawSelected(const ChartSource& source, bool help) {
         const NamedChart before = m_chart;
         bool edited = false;
         ImGui::BeginDisabled(!editable());
@@ -283,7 +316,8 @@ private:
             ImGui::SeparatorText("Chart");
             ImGui::TextDisabled("%zu of %u states, %zu transitions", m_chart.states.size(), kMaxStates, m_chart.transitions.size());
             ImGui::PushTextWrapPos(0.0f);
-            if (editable()) ImGui::TextDisabled("Double click makes a state, inside the one it is on. Drag the dot at a state's right edge onto another to make a transition. Delete removes what is picked.");
+            if (editable() && !help) ImGui::TextDisabled("Double click makes a state. Drag from a state's right edge for a transition."); // the room is for the running game
+            else if (editable()) ImGui::TextDisabled("Double click makes a state, inside the one it is on. Drag the dot at a state's right edge onto another to make a transition. Delete removes what is picked.");
             else ImGui::TextDisabled("The game shows this chart but has no way to write it.");
             ImGui::PopTextWrapPos();
         }

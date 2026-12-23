@@ -2,7 +2,7 @@
 
 Nested states, up to 3 levels, for modes that last over many decisions: boss phases, stun, berserk. A condition that several states share ("stamina at 0: stunned") is written once, on their parent. What a character does inside a state stays the game's own code or rules. The machine is a few plain integers in state, and a step does its work in one fixed order, so hashes, snapshots, replays and every peer agree.
 
-- Version 0.2.0, engine 0.9, no required modules
+- Version 0.3.0, engine 0.9, no required modules
 - State: `hfsm::Machine` (one per character)
 - Simulation: `sim/Hfsm.h` (the machine), `sim/ChartText.h` (`.hfsm` files)
 - Charts: `assets/hfsm/*.hfsm`, drawn and edited in the **Graph** window
@@ -131,5 +131,6 @@ Limits: `kMaxDepth` 3 levels, `kMaxStates` 16 states. No parallel regions.
 
 ## Version history
 
+- 0.3.0: Graph window: a source's `notes` (what the game keeps in a state) and `LiveMachine::notes` (what a character just decided), charts without states
 - 0.2.0: Graph window, `.hfsm` files (`ChartText.h`), chart sources for a game's own format, demo
 - 0.1.0: first version
