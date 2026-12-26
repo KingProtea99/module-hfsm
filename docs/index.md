@@ -1,8 +1,8 @@
 # Hierarchical State Machine
 
-Nested states, up to 3 levels, for modes that last over many decisions: boss phases, stun, berserk. A condition that several states share ("stamina at 0: stunned") is written once, on their parent. What a character does inside a state stays the game's own code or rules. The machine is a few plain integers in state, and a step does its work in one fixed order, so hashes, snapshots, replays and every peer agree.
+Nested states, up to 3 levels, for modes that last over many decisions: boss phases, stun, berserk. A condition that several states share ("stamina at 0: stunned") is written once, on their parent. What a character does inside a state stays the game's own code or rules.
 
-- Version 0.3.0, engine 0.9, no required modules
+- Version 0.3.1, engine 0.9, no required modules
 - State: `hfsm::Machine` (one per character)
 - Simulation: `sim/Hfsm.h` (the machine), `sim/ChartText.h` (`.hfsm` files)
 - Charts: `assets/hfsm/*.hfsm`, drawn and edited in the **Graph** window
@@ -109,6 +109,8 @@ Check a chart that comes from data with `hfsm::problem(chart)` when it's loaded;
 
 ## Rules of a step
 
+The machine is a few plain integers in state, and a step does its work in one fixed order, so hashes, snapshots, replays and every peer agree.
+
 1. **Once per clock.** The clock is what the game counts in (ticks, turns, rounds). A second call for the same clock changes nothing, so a repeated call can't move one peer ahead.
 2. **Outermost state first**, then inward; within a state, the order written. The first transition that may fire does: its `from` has lasted `after` clocks, its target isn't active yet, and its condition holds.
 3. **Everything due happens now.** After a change the step looks again from the outermost state, until nothing fires: a stun that ends and a phase that begins at the same clock both happen in that step. A leaf the step has already been in isn't entered again, so conditions that hold at the same time can't loop.
@@ -131,6 +133,7 @@ Limits: `kMaxDepth` 3 levels, `kMaxStates` 16 states. No parallel regions.
 
 ## Version history
 
+- 0.3.1: short summary, features, Korean text, cover and demo clip for the registry site
 - 0.3.0: Graph window: a source's `notes` (what the game keeps in a state) and `LiveMachine::notes` (what a character just decided), charts without states
 - 0.2.0: Graph window, `.hfsm` files (`ChartText.h`), chart sources for a game's own format, demo
 - 0.1.0: first version

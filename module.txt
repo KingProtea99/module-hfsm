@@ -1,12 +1,15 @@
 # MealKit source module (docs/MODULES.md in the engine). Read by the engine build and tools\module.ps1.
 @format module 1
 name hfsm
-version 0.3.0
+version 0.3.1
 engine 0.9
 title Hierarchical State Machine
 summary Nested character states, drawn and edited as a graph
 category characters
 features Up to 3 levels of states | Transitions shared by a parent state | Graph editor
+summary.ko 그래프로 그리고 고치는 중첩 캐릭터 상태
+features.ko 최대 3단계 상태 | 부모 상태가 함께 쓰는 전이 | 그래프 에디터
+with ai
 tags gameplay ai
 icon ai
 requires
