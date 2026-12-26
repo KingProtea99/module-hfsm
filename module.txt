@@ -4,7 +4,9 @@ name hfsm
 version 0.3.0
 engine 0.9
 title Hierarchical State Machine
-summary Nested states (up to 3 levels) with shared transitions on parent states, drawn and edited as a graph, the same on every peer
+summary Nested character states, drawn and edited as a graph
+category characters
+features Up to 3 levels of states | Transitions shared by a parent state | Graph editor
 tags gameplay ai
 icon ai
 requires
