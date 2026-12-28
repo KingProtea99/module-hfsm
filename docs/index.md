@@ -40,6 +40,21 @@ static const bool kRegistered = hfsm::editor::addChartSource({
 
 ![The hfsm demo](images/demo.png)
 
+## Designer surface
+
+Registers no system: what a character does in a state, and what a condition means, is the game's own code. A designer owns the chart: which states there are, what leads from one to the other and how long each lasts at least.
+
+| | |
+|---|---|
+| Attaches to | nothing by itself (`game.compose` can't `use` it); the characters whose game code runs a machine |
+| Numbers | `after` of each transition, in the chart |
+| Rows | `assets/hfsm/*.hfsm`, drawn and edited in [Modules] > hfsm > **Graph**. `when` offers the conditions the game names; a new condition needs game code |
+| Scene objects | none |
+| Events | none |
+| Actions | none |
+| UI bindings | none |
+| Rule conditions and effects | none |
+
 ## Adding
 
 ```
